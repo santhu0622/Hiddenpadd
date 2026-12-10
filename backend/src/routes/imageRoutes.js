@@ -14,6 +14,12 @@ const {
 const {
   getStorageStatus,
   buildObjectKey,
+  buildPendingMetaKey,
+  buildReadyMetaKey,
+  putS3Json,
+  getS3Json,
+  countS3ImagesForKey,
+  listS3ImagesForKey,
   createPresignedUploadUrl,
   verifyUploadedS3Object,
   deleteS3Object,
@@ -97,9 +103,9 @@ router.get('/:key', imageReadLimiter, async (req, res) => {
     const status = requireConfiguredStorage(res);
     if (!status) return;
 
-    const docs = await Image.find({ key: keyCheck.key, status: 'ready' })
-      .sort({ createdAt: -1 })
-      .lean();
+    const docs = status.driver === 's3'
+      ? await listS3ImagesForKey(keyCheck.key)
+      : await Image.find({ key: keyCheck.key, status: 'ready' }).sort({ createdAt: -1 }).lean();
 
     const images = await Promise.all(docs.map((doc) => serializeImage(doc, status)));
 
@@ -156,7 +162,7 @@ router.post('/:key/presign', imageUploadLimiter, async (req, res) => {
       return res.status(400).json({ code: 'INVALID_FILE_TYPE', error: mimeCheck.error });
     }
 
-    const currentCount = await Image.countDocuments({ key: keyCheck.key, status: 'ready' });
+    const currentCount = await countS3ImagesForKey(keyCheck.key);
     if (currentCount >= status.maxImagesPerKey) {
       return res.status(400).json({
         code: 'KEY_IMAGE_LIMIT_REACHED',
@@ -169,7 +175,7 @@ router.post('/:key/presign', imageUploadLimiter, async (req, res) => {
     const safeFilename = sanitizeFilename(filename, ext);
     const objectKey = buildObjectKey(keyCheck.key, imageId, safeFilename);
 
-    await Image.create({
+    await putS3Json(buildPendingMetaKey(keyCheck.key, imageId), {
       imageId,
       key: keyCheck.key,
       originalFilename: safeFilename,
@@ -178,7 +184,8 @@ router.post('/:key/presign', imageUploadLimiter, async (req, res) => {
       sizeBytes: size,
       storageDriver: 's3',
       objectKey,
-      status: 'pending'
+      status: 'pending',
+      createdAt: new Date().toISOString()
     });
 
     const presigned = await createPresignedUploadUrl({
@@ -225,32 +232,40 @@ router.post('/:key/confirm', imageUploadLimiter, async (req, res) => {
       return res.status(400).json({ code: 'INVALID_IMAGE_ID', error: 'Missing imageId.' });
     }
 
-    const img = await Image.findOne({ key: keyCheck.key, imageId });
+    const readyMetaKey = buildReadyMetaKey(keyCheck.key, imageId);
+    const pendingMetaKey = buildPendingMetaKey(keyCheck.key, imageId);
+
+    const existingReady = await getS3Json(readyMetaKey);
+    if (existingReady) {
+      return res.json({ image: await serializeImage(existingReady, status) });
+    }
+
+    const img = await getS3Json(pendingMetaKey);
     if (!img) {
       return res.status(404).json({ code: 'NOT_FOUND', error: 'Pending upload record not found.' });
     }
 
-    if (img.status === 'ready') {
-      return res.json({ image: await serializeImage(img.toObject(), status) });
-    }
-
     try {
       const verified = await verifyUploadedS3Object(img.objectKey, status.maxFileSizeBytes);
-      img.sizeBytes = verified.sizeBytes;
-      img.mimeType = verified.mimeType;
-      img.format = verified.format;
-      img.status = 'ready';
-      await img.save();
+      const readyDoc = {
+        ...img,
+        sizeBytes: verified.sizeBytes,
+        mimeType: verified.mimeType,
+        format: verified.format,
+        status: 'ready',
+        createdAt: new Date().toISOString()
+      };
+      await putS3Json(readyMetaKey, readyDoc);
+      await deleteS3Object(pendingMetaKey);
+      return res.json({ image: await serializeImage(readyDoc, status) });
     } catch (verifyErr) {
-      await Image.deleteOne({ _id: img._id });
+      await deleteS3Object(pendingMetaKey);
       const code = verifyErr.statusCode || 400;
       return res.status(code).json({
         code: code === 413 ? 'FILE_TOO_LARGE' : 'UPLOAD_VERIFICATION_FAILED',
         error: verifyErr.message || 'Uploaded file failed verification.'
       });
     }
-
-    return res.json({ image: await serializeImage(img.toObject(), status) });
   } catch (error) {
     console.error('Error confirming upload:', error);
     return res.status(500).json({ error: 'Failed to confirm uploaded image.' });
@@ -316,7 +331,6 @@ router.post('/:key/upload', imageUploadLimiter, (req, res) => {
         });
       }
 
-      // Validate all files before writing any bytes
       const prepared = [];
       for (const file of files) {
         if (!file.buffer || file.buffer.length === 0) {
@@ -409,11 +423,10 @@ router.get('/:key/:imageId/file', imageReadLimiter, async (req, res) => {
     const status = requireConfiguredStorage(res);
     if (!status) return;
 
-    const img = await Image.findOne({
-      key: keyCheck.key,
-      imageId: String(req.params.imageId || '').trim(),
-      status: 'ready'
-    }).lean();
+    const imageId = String(req.params.imageId || '').trim();
+    const img = status.driver === 's3'
+      ? await getS3Json(buildReadyMetaKey(keyCheck.key, imageId))
+      : await Image.findOne({ key: keyCheck.key, imageId, status: 'ready' }).lean();
 
     if (!img) {
       return res.status(404).json({ code: 'NOT_FOUND', error: 'Image not found for this key.' });

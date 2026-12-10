@@ -5,7 +5,8 @@ const {
   PutObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
-  DeleteObjectCommand
+  DeleteObjectCommand,
+  ListObjectsV2Command
 } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const { getIsMongoConnected } = require('../config/db');
@@ -39,23 +40,12 @@ function getS3Config() {
 
 function getStorageStatus() {
   const limits = getLimits();
-  if (!getIsMongoConnected()) {
-    return {
-      configured: false,
-      driver: null,
-      uploadStrategy: null,
-      code: 'DATABASE_NOT_CONNECTED',
-      reason:
-        'MongoDB is not connected. Image Search requires durable shared database storage (MONGODB_URI) and will not fall back to local-only storage.',
-      ...limits
-    };
-  }
-
   const requestedDriver = (process.env.IMAGE_STORAGE_DRIVER || '').trim().toLowerCase();
   const s3 = getS3Config();
   const anyS3VarSet = Boolean(s3.bucket || s3.accessKeyId || s3.secretAccessKey || s3.endpoint);
   const allS3RequiredSet = Boolean(s3.bucket && s3.accessKeyId && s3.secretAccessKey);
 
+  // 1. S3-compatible object storage works independently WITHOUT MongoDB
   if (requestedDriver === 's3' || (requestedDriver !== 'gridfs' && anyS3VarSet)) {
     if (!allS3RequiredSet) {
       return {
@@ -77,8 +67,20 @@ function getStorageStatus() {
     };
   }
 
+  // 2. GridFS fallback (requires MongoDB)
+  if (!getIsMongoConnected()) {
+    return {
+      configured: false,
+      driver: null,
+      uploadStrategy: null,
+      code: 'STORAGE_NOT_CONFIGURED',
+      reason:
+        'Image storage is not configured. Add S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY (and S3_ENDPOINT for Cloudflare R2) to your environment variables.',
+      ...limits
+    };
+  }
+
   if (requestedDriver === 'gridfs' || !isServerlessRuntime()) {
-    // Netlify Functions enforce a 6 MB synchronous request/response body cap
     const maxFileSizeBytes = isServerlessRuntime()
       ? Math.min(limits.maxFileSizeBytes, Math.floor(4.5 * 1024 * 1024))
       : limits.maxFileSizeBytes;
@@ -99,7 +101,7 @@ function getStorageStatus() {
     uploadStrategy: null,
     code: 'OBJECT_STORAGE_REQUIRED',
     reason:
-      'Netlify serverless functions enforce a 6 MB payload limit. Configure S3-compatible object storage (S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_ENDPOINT) to support 10 MB+ durable image sharing.',
+      'Configure S3-compatible object storage (S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_ENDPOINT) to support 10 MB+ durable image sharing.',
     ...limits
   };
 }
@@ -119,7 +121,6 @@ function getS3Client() {
       secretAccessKey: cfg.secretAccessKey
     },
     forcePathStyle: cfg.forcePathStyle,
-    // Keep presigned PUT URLs compatible with R2/B2/MinIO browser uploads
     requestChecksumCalculation: 'WHEN_REQUIRED',
     responseChecksumValidation: 'WHEN_REQUIRED'
   };
@@ -134,6 +135,14 @@ function getS3Client() {
 
 function buildObjectKey(key, imageId, safeFilename) {
   return `images/${key}/${imageId}-${safeFilename}`;
+}
+
+function buildPendingMetaKey(key, imageId) {
+  return `pending/${key}/${imageId}.json`;
+}
+
+function buildReadyMetaKey(key, imageId) {
+  return `meta/${key}/${imageId}.json`;
 }
 
 async function createPresignedUploadUrl({ objectKey, mimeType, sizeBytes }) {
@@ -170,6 +179,60 @@ async function deleteS3Object(objectKey) {
   } catch (err) {
     console.warn('Failed to delete S3 object:', objectKey, err.message);
   }
+}
+
+async function putS3Json(s3Key, obj) {
+  const { client, bucket } = getS3Client();
+  await client.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: s3Key,
+      Body: JSON.stringify(obj),
+      ContentType: 'application/json'
+    })
+  );
+}
+
+async function getS3Json(s3Key) {
+  try {
+    const { client, bucket } = getS3Client();
+    const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: s3Key }));
+    const buf = await streamToBuffer(res.Body);
+    return JSON.parse(buf.toString('utf8'));
+  } catch (err) {
+    if (err.name === 'NoSuchKey' || err.$metadata?.httpStatusCode === 404) {
+      return null;
+    }
+    throw err;
+  }
+}
+
+async function countS3ImagesForKey(key) {
+  const { client, bucket } = getS3Client();
+  const res = await client.send(
+    new ListObjectsV2Command({
+      Bucket: bucket,
+      Prefix: `meta/${key}/`
+    })
+  );
+  return Array.isArray(res.Contents) ? res.Contents.length : 0;
+}
+
+async function listS3ImagesForKey(key) {
+  const { client, bucket } = getS3Client();
+  const res = await client.send(
+    new ListObjectsV2Command({
+      Bucket: bucket,
+      Prefix: `meta/${key}/`
+    })
+  );
+  const contents = Array.isArray(res.Contents) ? res.Contents : [];
+  if (contents.length === 0) return [];
+
+  const items = await Promise.all(contents.map((entry) => getS3Json(entry.Key)));
+  return items
+    .filter(Boolean)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
 async function verifyUploadedS3Object(objectKey, maxFileSizeBytes) {
@@ -284,6 +347,12 @@ async function deleteGridFSFile(fileId) {
 module.exports = {
   getStorageStatus,
   buildObjectKey,
+  buildPendingMetaKey,
+  buildReadyMetaKey,
+  putS3Json,
+  getS3Json,
+  countS3ImagesForKey,
+  listS3ImagesForKey,
   createPresignedUploadUrl,
   verifyUploadedS3Object,
   deleteS3Object,
