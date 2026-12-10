@@ -1,6 +1,7 @@
 const serverless = require('serverless-http');
 const express = require('express');
 const cors = require('cors');
+const { connectLambda } = require('@netlify/blobs');
 const { connectDB, getIsMongoConnected } = require('../../backend/src/config/db');
 const documentRoutes = require('../../backend/src/routes/documentRoutes');
 const imageRoutes = require('../../backend/src/routes/imageRoutes');
@@ -42,4 +43,12 @@ app.get(['/api/health', '/.netlify/functions/api/health'], (req, res) => {
   });
 });
 
-module.exports.handler = serverless(app);
+const handler = serverless(app);
+module.exports.handler = async (event, context) => {
+  try {
+    connectLambda(event);
+  } catch (err) {
+    // Ignore outside Netlify Blobs Lambda environment
+  }
+  return handler(event, context);
+};

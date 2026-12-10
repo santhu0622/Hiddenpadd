@@ -26,7 +26,12 @@ const {
   createPresignedViewAndDownloadUrls,
   saveBufferToGridFS,
   openGridFSDownloadStream,
-  deleteGridFSFile
+  deleteGridFSFile,
+  saveToNetlifyBlobs,
+  countNetlifyBlobsForKey,
+  listNetlifyBlobsForKey,
+  getNetlifyBlobMeta,
+  getNetlifyBlobBinary
 } = require('../services/imageStorage');
 
 const router = express.Router();
@@ -103,9 +108,14 @@ router.get('/:key', imageReadLimiter, async (req, res) => {
     const status = requireConfiguredStorage(res);
     if (!status) return;
 
-    const docs = status.driver === 's3'
-      ? await listS3ImagesForKey(keyCheck.key)
-      : await Image.find({ key: keyCheck.key, status: 'ready' }).sort({ createdAt: -1 }).lean();
+    let docs;
+    if (status.driver === 's3') {
+      docs = await listS3ImagesForKey(keyCheck.key);
+    } else if (status.driver === 'netlify-blobs') {
+      docs = await listNetlifyBlobsForKey(keyCheck.key);
+    } else {
+      docs = await Image.find({ key: keyCheck.key, status: 'ready' }).sort({ createdAt: -1 }).lean();
+    }
 
     const images = await Promise.all(docs.map((doc) => serializeImage(doc, status)));
 
@@ -282,7 +292,7 @@ router.post('/:key/upload', imageUploadLimiter, (req, res) => {
   const status = requireConfiguredStorage(res);
   if (!status) return;
 
-  if (status.driver !== 'gridfs') {
+  if (status.driver !== 'gridfs' && status.driver !== 'netlify-blobs') {
     return res.status(400).json({
       code: 'USE_PRESIGNED_UPLOAD',
       error: 'Direct upload is disabled when S3 object storage is active. Use /presign instead.'
@@ -323,7 +333,9 @@ router.post('/:key/upload', imageUploadLimiter, (req, res) => {
         return res.status(400).json({ code: 'NO_FILES', error: 'No image files were provided.' });
       }
 
-      const existingCount = await Image.countDocuments({ key: keyCheck.key, status: 'ready' });
+      const existingCount = status.driver === 'netlify-blobs'
+        ? await countNetlifyBlobsForKey(keyCheck.key)
+        : await Image.countDocuments({ key: keyCheck.key, status: 'ready' });
       if (existingCount + files.length > status.maxImagesPerKey) {
         return res.status(400).json({
           code: 'KEY_IMAGE_LIMIT_REACHED',
@@ -370,33 +382,54 @@ router.post('/:key/upload', imageUploadLimiter, (req, res) => {
       const savedImages = [];
       for (const item of prepared) {
         const imageId = crypto.randomUUID();
-        const { fileId } = await saveBufferToGridFS({
-          buffer: item.buffer,
-          filename: `${imageId}-${item.originalFilename}`,
-          mimeType: item.mimeType,
-          metadata: {
-            imageId,
-            key: keyCheck.key,
-            originalFilename: item.originalFilename
-          }
-        });
-
-        try {
-          const doc = await Image.create({
+        if (status.driver === 'netlify-blobs') {
+          const meta = {
             imageId,
             key: keyCheck.key,
             originalFilename: item.originalFilename,
             mimeType: item.mimeType,
             format: item.format,
             sizeBytes: item.sizeBytes,
-            storageDriver: 'gridfs',
-            gridfsFileId: fileId,
-            status: 'ready'
+            storageDriver: 'netlify-blobs',
+            status: 'ready',
+            createdAt: new Date().toISOString()
+          };
+          await saveToNetlifyBlobs({
+            key: keyCheck.key,
+            imageId,
+            buffer: item.buffer,
+            meta
           });
-          savedImages.push(await serializeImage(doc.toObject(), status));
-        } catch (dbErr) {
-          await deleteGridFSFile(fileId);
-          throw dbErr;
+          savedImages.push(await serializeImage(meta, status));
+        } else {
+          const { fileId } = await saveBufferToGridFS({
+            buffer: item.buffer,
+            filename: `${imageId}-${item.originalFilename}`,
+            mimeType: item.mimeType,
+            metadata: {
+              imageId,
+              key: keyCheck.key,
+              originalFilename: item.originalFilename
+            }
+          });
+
+          try {
+            const doc = await Image.create({
+              imageId,
+              key: keyCheck.key,
+              originalFilename: item.originalFilename,
+              mimeType: item.mimeType,
+              format: item.format,
+              sizeBytes: item.sizeBytes,
+              storageDriver: 'gridfs',
+              gridfsFileId: fileId,
+              status: 'ready'
+            });
+            savedImages.push(await serializeImage(doc.toObject(), status));
+          } catch (dbErr) {
+            await deleteGridFSFile(fileId);
+            throw dbErr;
+          }
         }
       }
 
@@ -424,9 +457,14 @@ router.get('/:key/:imageId/file', imageReadLimiter, async (req, res) => {
     if (!status) return;
 
     const imageId = String(req.params.imageId || '').trim();
-    const img = status.driver === 's3'
-      ? await getS3Json(buildReadyMetaKey(keyCheck.key, imageId))
-      : await Image.findOne({ key: keyCheck.key, imageId, status: 'ready' }).lean();
+    let img;
+    if (status.driver === 's3') {
+      img = await getS3Json(buildReadyMetaKey(keyCheck.key, imageId));
+    } else if (status.driver === 'netlify-blobs') {
+      img = await getNetlifyBlobMeta(keyCheck.key, imageId);
+    } else {
+      img = await Image.findOne({ key: keyCheck.key, imageId, status: 'ready' }).lean();
+    }
 
     if (!img) {
       return res.status(404).json({ code: 'NOT_FOUND', error: 'Image not found for this key.' });
@@ -437,6 +475,22 @@ router.get('/:key/:imageId/file', imageReadLimiter, async (req, res) => {
     if (img.storageDriver === 's3') {
       const urls = await createPresignedViewAndDownloadUrls(img);
       return res.redirect(302, isDownload ? urls.downloadUrl : urls.previewUrl);
+    }
+
+    if (img.storageDriver === 'netlify-blobs') {
+      const bin = await getNetlifyBlobBinary(img.key, img.imageId);
+      if (!bin) {
+        return res.status(404).json({ error: 'Stored image binary could not be read.' });
+      }
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Type', img.mimeType);
+      res.setHeader('Content-Length', String(bin.length));
+      res.setHeader(
+        'Content-Disposition',
+        encodeContentDisposition(isDownload ? 'attachment' : 'inline', img.originalFilename)
+      );
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      return res.send(bin);
     }
 
     if (img.storageDriver === 'gridfs' && img.gridfsFileId) {

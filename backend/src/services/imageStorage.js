@@ -9,6 +9,7 @@ const {
   ListObjectsV2Command
 } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
+const { getStore } = require('@netlify/blobs');
 const { getIsMongoConnected } = require('../config/db');
 const {
   getLimits,
@@ -67,7 +68,19 @@ function getStorageStatus() {
     };
   }
 
-  // 2. GridFS fallback (requires MongoDB)
+  // 2. Netlify Blobs (built into Netlify, zero external accounts, capped at 4.5 MB by Lambda payload limit)
+  if (requestedDriver === 'netlify-blobs' || (requestedDriver !== 'gridfs' && Boolean(process.env.NETLIFY))) {
+    return {
+      configured: true,
+      driver: 'netlify-blobs',
+      uploadStrategy: 'direct',
+      reason: null,
+      ...limits,
+      maxFileSizeBytes: Math.min(limits.maxFileSizeBytes, Math.floor(4.5 * 1024 * 1024))
+    };
+  }
+
+  // 3. GridFS fallback (requires MongoDB)
   if (!getIsMongoConnected()) {
     return {
       configured: false,
@@ -75,7 +88,7 @@ function getStorageStatus() {
       uploadStrategy: null,
       code: 'STORAGE_NOT_CONFIGURED',
       reason:
-        'Image storage is not configured. Add S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY (and S3_ENDPOINT for Cloudflare R2) to your environment variables.',
+        'Image storage is not configured. On Netlify this uses Netlify Blobs automatically; locally or on Render, configure MONGODB_URI or S3_BUCKET.',
       ...limits
     };
   }
@@ -344,6 +357,47 @@ async function deleteGridFSFile(fileId) {
   }
 }
 
+function getNetlifyBlobsStore() {
+  return getStore('stickypad-images');
+}
+
+async function saveToNetlifyBlobs({ key, imageId, buffer, meta }) {
+  const store = getNetlifyBlobsStore();
+  const binaryKey = `images/${key}/${imageId}`;
+  const metaKey = `meta/${key}/${imageId}.json`;
+  const uint8 = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  await store.set(binaryKey, uint8);
+  await store.setJSON(metaKey, meta);
+}
+
+async function countNetlifyBlobsForKey(key) {
+  const store = getNetlifyBlobsStore();
+  const { blobs } = await store.list({ prefix: `meta/${key}/` });
+  return Array.isArray(blobs) ? blobs.length : 0;
+}
+
+async function listNetlifyBlobsForKey(key) {
+  const store = getNetlifyBlobsStore();
+  const { blobs } = await store.list({ prefix: `meta/${key}/` });
+  if (!Array.isArray(blobs) || blobs.length === 0) return [];
+  const items = await Promise.all(blobs.map((b) => store.get(b.key, { type: 'json' })));
+  return items
+    .filter(Boolean)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+async function getNetlifyBlobMeta(key, imageId) {
+  const store = getNetlifyBlobsStore();
+  return store.get(`meta/${key}/${imageId}.json`, { type: 'json' });
+}
+
+async function getNetlifyBlobBinary(key, imageId) {
+  const store = getNetlifyBlobsStore();
+  const ab = await store.get(`images/${key}/${imageId}`, { type: 'arrayBuffer' });
+  if (!ab) return null;
+  return Buffer.from(ab);
+}
+
 module.exports = {
   getStorageStatus,
   buildObjectKey,
@@ -359,5 +413,10 @@ module.exports = {
   createPresignedViewAndDownloadUrls,
   saveBufferToGridFS,
   openGridFSDownloadStream,
-  deleteGridFSFile
+  deleteGridFSFile,
+  saveToNetlifyBlobs,
+  countNetlifyBlobsForKey,
+  listNetlifyBlobsForKey,
+  getNetlifyBlobMeta,
+  getNetlifyBlobBinary
 };
