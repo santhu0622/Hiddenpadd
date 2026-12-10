@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>STICKY PAD</title>
-  <meta name="description" content="Minimal dark-mode code and text pad utility" />
+  <meta name="description" content="Minimal dark-mode code, note, and image pad utility" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <!--
-    Space Mono  → STICKY PAD title only (distinctive display mono)
-    JetBrains Mono → all UI controls, buttons, inputs, textareas
+    Space Mono     -> STICKY PAD title only (distinctive display mono)
+    JetBrains Mono -> all UI controls, buttons, inputs, textareas, metadata
   -->
   <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
@@ -27,7 +27,6 @@
     body {
       background-color: #111111;
       color: #dddddd;
-      /* JetBrains Mono for all UI text */
       font-family: 'JetBrains Mono', Consolas, 'Courier New', monospace;
       min-height: 100vh;
       -webkit-font-smoothing: antialiased;
@@ -87,17 +86,20 @@
       border: 1px solid #2a2a2a;
       color: #dddddd;
       border-radius: 6px;
-      padding: 8px 17px;
+      padding: 8px 16px;
       font-size: 13px;
       font-weight: 500;
       cursor: pointer;
       font-family: 'JetBrains Mono', Consolas, monospace;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
       user-select: none;
       letter-spacing: 0.2px;
-      line-height: 1;
+      line-height: 1.2;
+      text-decoration: none;
+      white-space: nowrap;
     }
     .hp-button:hover:not(:disabled) {
       background-color: #202020;
@@ -106,6 +108,15 @@
     }
     .hp-button:active:not(:disabled) { background-color: #181818; }
     .hp-button:disabled { opacity: 0.35; cursor: not-allowed; }
+    .hp-button--active {
+      background-color: #242424;
+      border-color: #555555;
+      color: #ffffff;
+    }
+    .hp-button--sm {
+      padding: 6px 11px;
+      font-size: 12px;
+    }
 
     /* ── Copy inline button ────────────────────── */
     .hp-copy-btn {
@@ -161,10 +172,12 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 7px 12px;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 12px;
       border-bottom: 1px solid #2a2a2a;
       font-size: 11.5px;
-      color: #666666;
+      color: #777777;
       letter-spacing: 0.3px;
     }
     .hp-card-bar strong { color: #cccccc; font-weight: 500; }
@@ -172,9 +185,117 @@
     /* ── Status text ───────────────────────────── */
     .hp-status {
       font-size: 12px;
-      color: #666666;
+      color: #777777;
       font-family: 'JetBrains Mono', Consolas, monospace;
       letter-spacing: 0.2px;
+    }
+
+    /* ── Banners ───────────────────────────────── */
+    .hp-banner {
+      background-color: #161616;
+      border: 1px solid #2a2a2a;
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-size: 12px;
+      color: #999999;
+      line-height: 1.5;
+    }
+    .hp-banner--error {
+      background-color: #1c1414;
+      border-color: #462626;
+      color: #e29b9b;
+    }
+    .hp-banner--success {
+      background-color: #131c16;
+      border-color: #26422f;
+      color: #98cfa7;
+    }
+
+    /* ── Dropzone ──────────────────────────────── */
+    .hp-dropzone {
+      border: 1px dashed #3a3a3a;
+      background-color: #151515;
+      border-radius: 6px;
+      padding: 32px 20px;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .hp-dropzone:hover,
+    .hp-dropzone:focus-visible,
+    .hp-dropzone--drag {
+      border-color: #666666;
+      background-color: #1c1c1c;
+      outline: none;
+    }
+
+    /* ── Progress bar ──────────────────────────── */
+    .hp-progress-track {
+      width: 100%;
+      height: 4px;
+      background-color: #2a2a2a;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .hp-progress-bar {
+      height: 100%;
+      background-color: #dddddd;
+    }
+
+    /* ── Image Grid ────────────────────────────── */
+    .hp-image-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 14px;
+    }
+    .hp-image-card {
+      background-color: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .hp-image-thumb {
+      background-color: #121212;
+      border-bottom: 1px solid #2a2a2a;
+      height: 180px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .hp-image-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* ── Modal ─────────────────────────────────── */
+    .hp-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+    .hp-modal-content {
+      background-color: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 6px;
+      max-width: 95vw;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
   </style>
 </head>
@@ -182,9 +303,176 @@
   <div id="root"></div>
 
   <script type="text/babel">
-    const { useState, useEffect } = React;
+    const { useState, useEffect, useRef } = React;
 
-    /* ── SVG Search Icon (magnifying glass) ─────────────────── */
+    const KEY_REGEX = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+    const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    const EXT_TO_MIME = {
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.webp': 'image/webp',
+      '.gif': 'image/gif'
+    };
+
+    function validateImageKeyClient(rawKey) {
+      const norm = String(rawKey || '').trim().toLowerCase();
+      if (!norm) return { valid: false, error: 'Please enter a key first.' };
+      if (norm === '.' || norm === '..' || norm.includes('..')) {
+        return { valid: false, error: 'Invalid key. Consecutive dots ("..") are not allowed.' };
+      }
+      if (!KEY_REGEX.test(norm)) {
+        return {
+          valid: false,
+          error: 'Invalid key. Use 1–64 characters: letters, numbers, hyphens (-), underscores (_), or dots (.).'
+        };
+      }
+      return { valid: true, key: norm };
+    }
+
+    function formatBytes(bytes) {
+      if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let idx = 0;
+      let val = bytes;
+      while (val >= 1024 && idx < units.length - 1) {
+        val /= 1024;
+        idx++;
+      }
+      return `${val >= 10 || idx === 0 ? val.toFixed(1).replace(/\.0$/, '') : val.toFixed(2)} ${units[idx]}`;
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '';
+      try {
+        return new Date(iso).toLocaleString(undefined, {
+          year: 'numeric', month: 'short', day: 'numeric',
+          hour: '2-digit', minute: '2-digit'
+        });
+      } catch {
+        return iso;
+      }
+    }
+
+    async function inspectFileMagicBytes(file) {
+      const slice = file.slice(0, 12);
+      const buf = new Uint8Array(await slice.arrayBuffer());
+      if (buf.length < 12) return null;
+
+      if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+        return { mimeType: 'image/jpeg', format: 'JPEG' };
+      }
+      if (
+        buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+        buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
+      ) {
+        return { mimeType: 'image/png', format: 'PNG' };
+      }
+      if (
+        buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38 &&
+        (buf[4] === 0x37 || buf[4] === 0x39) && buf[5] === 0x61
+      ) {
+        return { mimeType: 'image/gif', format: 'GIF' };
+      }
+      if (
+        buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
+        buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50
+      ) {
+        return { mimeType: 'image/webp', format: 'WEBP' };
+      }
+      return null;
+    }
+
+    /* ── Pure-JS STORE ZIP Builder (0 compression = byte-for-byte original preservation) ── */
+    const CRC32_TABLE = (() => {
+      const table = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) {
+          c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        }
+        table[i] = c >>> 0;
+      }
+      return table;
+    })();
+
+    function crc32(bytes) {
+      let c = 0xffffffff;
+      for (let i = 0; i < bytes.length; i++) {
+        c = CRC32_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+      }
+      return (c ^ 0xffffffff) >>> 0;
+    }
+
+    function buildStoreZipBlob(entries) {
+      const encoder = new TextEncoder();
+      const localParts = [];
+      const centralParts = [];
+      let offset = 0;
+
+      for (const entry of entries) {
+        const nameBytes = encoder.encode(entry.name);
+        const data = entry.bytes;
+        const crc = crc32(data);
+
+        const localHeader = new ArrayBuffer(30 + nameBytes.length);
+        const lv = new DataView(localHeader);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true); // UTF-8 filename flag
+        lv.setUint16(8, 0, true);      // STORE (no compression)
+        lv.setUint16(10, 0, true);
+        lv.setUint16(12, 0, true);
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, data.length, true);
+        lv.setUint32(22, data.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lv.setUint16(28, 0, true);
+        new Uint8Array(localHeader, 30).set(nameBytes);
+
+        localParts.push(localHeader, data);
+
+        const centralHeader = new ArrayBuffer(46 + nameBytes.length);
+        const cv = new DataView(centralHeader);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint16(12, 0, true);
+        cv.setUint16(14, 0, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint16(30, 0, true);
+        cv.setUint16(32, 0, true);
+        cv.setUint16(34, 0, true);
+        cv.setUint16(36, 0, true);
+        cv.setUint32(38, 0, true);
+        cv.setUint32(42, offset, true);
+        new Uint8Array(centralHeader, 46).set(nameBytes);
+
+        centralParts.push(centralHeader);
+        offset += 30 + nameBytes.length + data.length;
+      }
+
+      const centralSize = centralParts.reduce((acc, p) => acc + p.byteLength, 0);
+      const endRecord = new ArrayBuffer(22);
+      const ev = new DataView(endRecord);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(4, 0, true);
+      ev.setUint16(6, 0, true);
+      ev.setUint16(8, entries.length, true);
+      ev.setUint16(10, entries.length, true);
+      ev.setUint32(12, centralSize, true);
+      ev.setUint32(16, offset, true);
+      ev.setUint16(20, 0, true);
+
+      return new Blob([...localParts, ...centralParts, endRecord], { type: 'application/zip' });
+    }
+
+    /* ── SVG Icons ───────────────────────────────────────────── */
     function SearchIcon() {
       return (
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
@@ -197,7 +485,19 @@
       );
     }
 
-    /* ── SVG Copy Icon (standard clipboard icon, no emoji) ─── */
+    function ImageIcon() {
+      return (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" strokeWidth="2"
+             strokeLinecap="round" strokeLinejoin="round"
+             style={{ flexShrink: 0 }}>
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+          <circle cx="8.5" cy="8.5" r="1.5" />
+          <polyline points="21 15 16 10 5 21" />
+        </svg>
+      );
+    }
+
     function CopyIcon() {
       return (
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
@@ -210,21 +510,53 @@
       );
     }
 
+    function DownloadIcon() {
+      return (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" strokeWidth="2"
+             strokeLinecap="round" strokeLinejoin="round"
+             style={{ flexShrink: 0 }}>
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+      );
+    }
+
     /* ─────────────────────────────────────────────────────────
        Homepage
     ───────────────────────────────────────────────────────── */
-    function Homepage({ onSearch, onStickySearch }) {
+    function Homepage({ onSearch, onStickySearch, onImageSearch }) {
       const [keyInput, setKeyInput] = useState('');
+      const [keyError, setKeyError] = useState('');
 
       const handleSearchSubmit = (e) => {
         e.preventDefault();
-        if (!keyInput.trim()) return;
+        if (!keyInput.trim()) {
+          setKeyError('Please enter a key first.');
+          return;
+        }
+        setKeyError('');
         onSearch(keyInput.trim());
       };
 
       const handleStickySubmit = () => {
-        if (!keyInput.trim()) return;
+        if (!keyInput.trim()) {
+          setKeyError('Please enter a key first.');
+          return;
+        }
+        setKeyError('');
         onStickySearch(keyInput.trim());
+      };
+
+      const handleImageSubmit = () => {
+        const check = validateImageKeyClient(keyInput);
+        if (!check.valid) {
+          setKeyError(check.error);
+          return;
+        }
+        setKeyError('');
+        onImageSearch(check.key);
       };
 
       return (
@@ -236,24 +568,36 @@
           <h1 className="hp-title" style={{ marginBottom: '40px' }}>STICKY PAD</h1>
 
           <form onSubmit={handleSearchSubmit}
-                style={{ width: '100%', maxWidth: '420px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                style={{ width: '100%', maxWidth: '460px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <input
               type="text"
               id="key-input"
+              aria-label="Enter shared key"
               value={keyInput}
-              onChange={(e) => setKeyInput(e.target.value)}
+              onChange={(e) => {
+                setKeyInput(e.target.value);
+                if (keyError) setKeyError('');
+              }}
               placeholder="Enter Key..."
               className="hp-input"
               autoFocus
               spellCheck={false}
               autoComplete="off"
             />
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '12px' }}>
+            {keyError && (
+              <div className="hp-banner hp-banner--error" role="alert" style={{ textAlign: 'center' }}>
+                {keyError}
+              </div>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '10px' }}>
               <button type="submit" id="btn-search" className="hp-button">
                 <SearchIcon /> Search
               </button>
               <button type="button" id="btn-sticky-search" onClick={handleStickySubmit} className="hp-button">
                 Sticky Search
+              </button>
+              <button type="button" id="btn-image-search" onClick={handleImageSubmit} className="hp-button">
+                <ImageIcon /> Image Search
               </button>
             </div>
           </form>
@@ -265,11 +609,10 @@
        Search Editor  (normal namespace — fully editable)
     ───────────────────────────────────────────────────────── */
     function SearchEditor({ docKey, initialContent, onSave, onExit }) {
-      const [content, setContent]     = useState(initialContent || '');
-      const [copyLabel, setCopyLabel] = useState('Copy');
+      const [content, setContent]       = useState(initialContent || '');
+      const [copyLabel, setCopyLabel]   = useState('Copy');
       const [saveStatus, setSaveStatus] = useState('');
 
-      /* Ctrl+S shortcut */
       useEffect(() => {
         const onKey = (e) => {
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
@@ -291,15 +634,23 @@
 
       const handleSave = async () => {
         setSaveStatus('Saving...');
-        const ok = await onSave(content);
-        if (ok) { setSaveStatus('Saved'); setTimeout(() => setSaveStatus(''), 2000); }
-        else     { setSaveStatus('Error saving'); }
+        const res = await onSave(content);
+        if (res && res.success) {
+          if (res.storage === 'temporary') {
+            setSaveStatus('Saved (Temporary - MongoDB not connected)');
+          } else {
+            setSaveStatus('Saved to Cloud DB');
+          }
+          setTimeout(() => setSaveStatus(''), 3000);
+        } else {
+          setSaveStatus('Error saving');
+        }
       };
 
       const handleSaveAndExit = async () => {
         setSaveStatus('Saving...');
-        const ok = await onSave(content);
-        if (ok) onExit();
+        const res = await onSave(content);
+        if (res && res.success) onExit();
       };
 
       return (
@@ -311,16 +662,13 @@
           <h1 className="hp-title--sm" style={{ marginBottom: '20px' }}>STICKY PAD</h1>
 
           <div style={{ width: '100%', maxWidth: '940px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {/* Card */}
             <div className="hp-card">
-              {/* Toolbar */}
               <div className="hp-card-bar">
                 <span>SEARCH &nbsp;<strong>{docKey}</strong></span>
                 <button className="hp-copy-btn" id="btn-copy" onClick={handleCopy}>
                   <CopyIcon /> {copyLabel}
                 </button>
               </div>
-              {/* Textarea */}
               <textarea
                 id="search-editor-textarea"
                 className="hp-textarea"
@@ -331,9 +679,8 @@
               />
             </div>
 
-            {/* Action row */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                 <button id="btn-save"      className="hp-button" onClick={handleSave}>Save</button>
                 <button id="btn-exit"      className="hp-button" onClick={onExit}>Exit</button>
                 <button id="btn-save-exit" className="hp-button" onClick={handleSaveAndExit}>Save &amp; Exit</button>
@@ -365,15 +712,23 @@
       const handleStick = async () => {
         if (isSticky) return;
         setStatusMsg('Sticking...');
-        const ok = await onStick(content);
-        if (ok) { setIsSticky(true); setStatusMsg('Stuck (Read-Only)'); }
-        else     { setStatusMsg('Error sticking'); }
+        const res = await onStick(content);
+        if (res && res.success) {
+          setIsSticky(true);
+          if (res.storage === 'temporary') {
+            setStatusMsg('Stuck (Read-Only, Temporary - MongoDB not connected)');
+          } else {
+            setStatusMsg('Stuck (Read-Only) in Cloud DB');
+          }
+        } else {
+          setStatusMsg('Error sticking');
+        }
       };
 
       const handleStickAndExit = async () => {
         setStatusMsg('Sticking...');
-        const ok = await onStick(content);
-        if (ok) onExit();
+        const res = await onStick(content);
+        if (res && res.success) onExit();
       };
 
       return (
@@ -385,9 +740,7 @@
           <h1 className="hp-title--sm" style={{ marginBottom: '20px' }}>STICKY PAD</h1>
 
           <div style={{ width: '100%', maxWidth: '940px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {/* Card */}
             <div className="hp-card">
-              {/* Toolbar */}
               <div className="hp-card-bar">
                 <span>
                   STICKY &nbsp;<strong>{docKey}</strong>
@@ -397,7 +750,6 @@
                   <CopyIcon /> {copyLabel}
                 </button>
               </div>
-              {/* Textarea */}
               <textarea
                 id="sticky-editor-textarea"
                 className="hp-textarea"
@@ -409,16 +761,13 @@
               />
             </div>
 
-            {/* Action row — when already stuck, show ONE Exit button only */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
               {isSticky ? (
-                /* ── READ-ONLY state: single Exit button ── */
                 <div style={{ display: 'flex', gap: '10px' }}>
                   <button id="btn-exit-sticky" className="hp-button" onClick={onExit}>Exit</button>
                 </div>
               ) : (
-                /* ── EDIT state: Stick | Exit | Stick & Exit ── */
-                <div style={{ display: 'flex', gap: '10px' }}>
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                   <button id="btn-stick"     className="hp-button" onClick={handleStick}>Stick</button>
                   <button id="btn-exit-s"    className="hp-button" onClick={onExit}>Exit</button>
                   <button id="btn-stick-exit" className="hp-button" onClick={handleStickAndExit}>Stick &amp; Exit</button>
@@ -432,16 +781,638 @@
     }
 
     /* ─────────────────────────────────────────────────────────
+       Image Search Workspace (Upload Images + View Images)
+    ───────────────────────────────────────────────────────── */
+    function ImageSearchView({ docKey, onExit }) {
+      const [activeTab, setActiveTab]       = useState('view'); // 'upload' | 'view'
+      const [images, setImages]             = useState([]);
+      const [loadingList, setLoadingList]   = useState(true);
+      const [listError, setListError]       = useState('');
+      const [storageMeta, setStorageMeta]   = useState({
+        configured: true,
+        driver: null,
+        uploadStrategy: null,
+        limits: { maxFileSizeBytes: 25 * 1024 * 1024, maxFilesPerBatch: 20, maxImagesPerKey: 100 }
+      });
+
+      const [queue, setQueue]               = useState([]);
+      const [isDragging, setIsDragging]     = useState(false);
+      const [previewImage, setPreviewImage] = useState(null);
+      const [zipStatus, setZipStatus]       = useState('');
+      const fileInputRef                    = useRef(null);
+
+      const loadImages = async () => {
+        setLoadingList(true);
+        setListError('');
+        try {
+          const res = await fetch(`/api/images/${encodeURIComponent(docKey)}`);
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            if (res.status === 503) {
+              setStorageMeta((prev) => ({ ...prev, configured: false }));
+            }
+            throw new Error(data.error || 'Failed to load images.');
+          }
+          setStorageMeta({
+            configured: Boolean(data.storageConfigured),
+            driver: data.storageDriver || null,
+            uploadStrategy: data.uploadStrategy || null,
+            limits: data.limits || storageMeta.limits
+          });
+          setImages(Array.isArray(data.images) ? data.images : []);
+        } catch (err) {
+          setListError(err.message || 'Network error while loading images.');
+        } finally {
+          setLoadingList(false);
+        }
+      };
+
+      useEffect(() => {
+        loadImages();
+      }, [docKey]);
+
+      useEffect(() => {
+        if (!previewImage) return;
+        const onKeyDown = (e) => {
+          if (e.key === 'Escape') setPreviewImage(null);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+      }, [previewImage]);
+
+      const updateQueueItem = (id, patch) => {
+        setQueue((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+      };
+
+      const uploadSinglePresigned = (item) => {
+        return new Promise(async (resolve) => {
+          try {
+            updateQueueItem(item.id, { status: 'uploading', progress: 0, error: '' });
+            const presignRes = await fetch(`/api/images/${encodeURIComponent(docKey)}/presign`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                filename: item.file.name,
+                mimeType: item.mimeType,
+                sizeBytes: item.file.size
+              })
+            });
+            const presignData = await presignRes.json().catch(() => ({}));
+            if (!presignRes.ok) {
+              throw new Error(presignData.error || 'Failed to initialize upload.');
+            }
+
+            await new Promise((xhrResolve, xhrReject) => {
+              const xhr = new XMLHttpRequest();
+              xhr.open(presignData.method || 'PUT', presignData.uploadUrl, true);
+              if (presignData.headers) {
+                Object.entries(presignData.headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+              }
+              xhr.upload.onprogress = (ev) => {
+                if (ev.lengthComputable) {
+                  const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+                  updateQueueItem(item.id, { progress: pct });
+                }
+              };
+              xhr.onload = () => {
+                if (xhr.status >= 200 && xhr.status < 300) {
+                  xhrResolve();
+                } else {
+                  xhrReject(new Error(`Object storage returned status ${xhr.status}.`));
+                }
+              };
+              xhr.onerror = () => xhrReject(new Error('Network error during file upload (check storage CORS).'));
+              xhr.send(item.file);
+            });
+
+            updateQueueItem(item.id, { status: 'confirming', progress: 99 });
+            const confirmRes = await fetch(`/api/images/${encodeURIComponent(docKey)}/confirm`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ imageId: presignData.imageId })
+            });
+            const confirmData = await confirmRes.json().catch(() => ({}));
+            if (!confirmRes.ok) {
+              throw new Error(confirmData.error || 'Failed to verify uploaded image.');
+            }
+
+            updateQueueItem(item.id, { status: 'done', progress: 100 });
+            if (confirmData.image) {
+              setImages((prev) => [confirmData.image, ...prev]);
+            }
+            resolve(true);
+          } catch (err) {
+            updateQueueItem(item.id, { status: 'error', error: err.message || 'Upload failed.' });
+            resolve(false);
+          }
+        });
+      };
+
+      const uploadSingleDirect = (item) => {
+        return new Promise((resolve) => {
+          updateQueueItem(item.id, { status: 'uploading', progress: 0, error: '' });
+          const formData = new FormData();
+          formData.append('file', item.file, item.file.name);
+
+          const xhr = new XMLHttpRequest();
+          xhr.open('POST', `/api/images/${encodeURIComponent(docKey)}/upload`, true);
+          xhr.upload.onprogress = (ev) => {
+            if (ev.lengthComputable) {
+              const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+              updateQueueItem(item.id, { progress: pct });
+            }
+          };
+          xhr.onload = () => {
+            let data = {};
+            try { data = JSON.parse(xhr.responseText || '{}'); } catch {}
+            if (xhr.status >= 200 && xhr.status < 300) {
+              updateQueueItem(item.id, { status: 'done', progress: 100 });
+              if (Array.isArray(data.images) && data.images.length > 0) {
+                setImages((prev) => [...data.images, ...prev]);
+              }
+              resolve(true);
+            } else {
+              updateQueueItem(item.id, {
+                status: 'error',
+                error: data.error || `Upload failed (${xhr.status}).`
+              });
+              resolve(false);
+            }
+          };
+          xhr.onerror = () => {
+            updateQueueItem(item.id, { status: 'error', error: 'Network error during upload.' });
+            resolve(false);
+          };
+          xhr.send(formData);
+        });
+      };
+
+      const runUploadForItem = async (item) => {
+        if (storageMeta.uploadStrategy === 'presigned') {
+          return uploadSinglePresigned(item);
+        }
+        return uploadSingleDirect(item);
+      };
+
+      const handleFilesSelected = async (fileList) => {
+        const files = Array.from(fileList || []);
+        if (files.length === 0) return;
+
+        const maxFiles = storageMeta.limits?.maxFilesPerBatch || 20;
+        const maxBytes = storageMeta.limits?.maxFileSizeBytes || (25 * 1024 * 1024);
+        const batch = files.slice(0, maxFiles);
+
+        const prepared = [];
+        for (const file of batch) {
+          const id = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+          const dotIdx = file.name.lastIndexOf('.');
+          const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : '';
+          let mimeType = (file.type || '').toLowerCase() || EXT_TO_MIME[ext] || '';
+
+          if (file.size <= 0) {
+            prepared.push({ id, file, mimeType, format: '—', status: 'error', progress: 0, error: 'File is empty.' });
+            continue;
+          }
+          if (file.size > maxBytes) {
+            prepared.push({
+              id, file, mimeType, format: '—', status: 'error', progress: 0,
+              error: `Exceeds ${formatBytes(maxBytes)} limit.`
+            });
+            continue;
+          }
+
+          const detected = await inspectFileMagicBytes(file);
+          if (!detected || !ALLOWED_MIME_TYPES.includes(detected.mimeType)) {
+            prepared.push({
+              id, file, mimeType, format: '—', status: 'error', progress: 0,
+              error: 'Unsupported format. Only JPEG, PNG, WebP, and GIF are allowed.'
+            });
+            continue;
+          }
+
+          prepared.push({
+            id,
+            file,
+            mimeType: detected.mimeType,
+            format: detected.format,
+            status: 'queued',
+            progress: 0,
+            error: ''
+          });
+        }
+
+        if (files.length > maxFiles) {
+          prepared.push({
+            id: `limit-${Date.now()}`,
+            file: { name: `${files.length - maxFiles} extra file(s) skipped`, size: 0 },
+            mimeType: '',
+            format: '—',
+            status: 'error',
+            progress: 0,
+            error: `Maximum ${maxFiles} files per batch.`
+          });
+        }
+
+        setQueue((prev) => [...prepared, ...prev]);
+
+        for (const item of prepared) {
+          if (item.status === 'queued') {
+            await runUploadForItem(item);
+          }
+        }
+      };
+
+      const handleRetryItem = async (item) => {
+        if (!item.file || item.file.size <= 0) return;
+        await runUploadForItem(item);
+      };
+
+      const handleDownloadAllZip = async () => {
+        if (images.length === 0 || zipStatus) return;
+        setZipStatus(`Preparing ZIP (0/${images.length})...`);
+        try {
+          const usedNames = new Map();
+          const entries = [];
+          for (let i = 0; i < images.length; i++) {
+            const img = images[i];
+            setZipStatus(`Fetching ${i + 1}/${images.length}...`);
+            const res = await fetch(img.downloadUrl);
+            if (!res.ok) throw new Error(`Failed to download ${img.originalFilename}`);
+            const buf = new Uint8Array(await res.arrayBuffer());
+
+            let name = img.originalFilename;
+            const count = usedNames.get(name) || 0;
+            usedNames.set(name, count + 1);
+            if (count > 0) {
+              const dot = name.lastIndexOf('.');
+              name = dot > 0 ? `${name.slice(0, dot)} (${count + 1})${name.slice(dot)}` : `${name} (${count + 1})`;
+            }
+            entries.push({ name, bytes: buf });
+          }
+
+          setZipStatus('Building ZIP...');
+          const zipBlob = buildStoreZipBlob(entries);
+          const url = URL.createObjectURL(zipBlob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${docKey}-images.zip`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          setZipStatus('');
+        } catch (err) {
+          console.error('ZIP error:', err);
+          setZipStatus(`ZIP failed: ${err.message}`);
+          setTimeout(() => setZipStatus(''), 4000);
+        }
+      };
+
+      const doneCount = queue.filter((q) => q.status === 'done').length;
+
+      return (
+        <div style={{
+          display: 'flex', flexDirection: 'column', alignItems: 'center',
+          paddingTop: '28px', paddingBottom: '48px',
+          paddingLeft: '16px', paddingRight: '16px', minHeight: '100vh'
+        }}>
+          <h1 className="hp-title--sm" style={{ marginBottom: '20px' }}>STICKY PAD</h1>
+
+          <div style={{ width: '100%', maxWidth: '940px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {/* Key Header + Exit */}
+            <div className="hp-card">
+              <div className="hp-card-bar">
+                <span>
+                  IMAGE KEY &nbsp;<strong>{docKey}</strong>
+                  {storageMeta.driver && (
+                    <span style={{ color: '#555555', marginLeft: '10px' }}>
+                      ({storageMeta.driver === 's3' ? 'Object Storage' : 'MongoDB GridFS'})
+                    </span>
+                  )}
+                </span>
+                <button id="btn-image-exit" type="button" className="hp-button hp-button--sm" onClick={onExit}>
+                  Exit
+                </button>
+              </div>
+              <div style={{ padding: '10px 12px', fontSize: '12px', color: '#888888', lineHeight: 1.5 }}>
+                Shared by key: anyone who enters <strong style={{ color: '#dddddd' }}>{docKey}</strong> in Image Search can view and download these original images.
+              </div>
+            </div>
+
+            {/* Two clear actions: Upload Images & View Images */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  id="btn-tab-upload"
+                  className={`hp-button ${activeTab === 'upload' ? 'hp-button--active' : ''}`}
+                  onClick={() => setActiveTab('upload')}
+                >
+                  Upload Images
+                </button>
+                <button
+                  type="button"
+                  id="btn-tab-view"
+                  className={`hp-button ${activeTab === 'view' ? 'hp-button--active' : ''}`}
+                  onClick={() => {
+                    setActiveTab('view');
+                    loadImages();
+                  }}
+                >
+                  View Images ({images.length})
+                </button>
+              </div>
+
+              {activeTab === 'view' && images.length > 0 && (
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="hp-button hp-button--sm"
+                    onClick={handleDownloadAllZip}
+                    disabled={Boolean(zipStatus)}
+                  >
+                    <DownloadIcon /> {zipStatus || 'Download All (.zip)'}
+                  </button>
+                  <button
+                    type="button"
+                    className="hp-button hp-button--sm"
+                    onClick={loadImages}
+                    disabled={loadingList}
+                  >
+                    Refresh
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Storage / Load Error */}
+            {listError && (
+              <div className="hp-banner hp-banner--error" role="alert" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <span>{listError}</span>
+                <button type="button" className="hp-button hp-button--sm" onClick={loadImages}>Retry</button>
+              </div>
+            )}
+
+            {/* UPLOAD TAB */}
+            {activeTab === 'upload' && (
+              <div className="hp-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  multiple
+                  aria-label="Select images to upload"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    handleFilesSelected(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Drop images here or press Enter to select files"
+                  className={`hp-dropzone ${isDragging ? 'hp-dropzone--drag' : ''}`}
+                  onClick={() => storageMeta.configured && fileInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if ((e.key === 'Enter' || e.key === ' ') && storageMeta.configured) {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDragging(false);
+                    if (storageMeta.configured) handleFilesSelected(e.dataTransfer.files);
+                  }}
+                >
+                  <ImageIcon />
+                  <div style={{ fontSize: '13.5px', color: '#dddddd' }}>
+                    Drop images here or click to select
+                  </div>
+                  <div style={{ fontSize: '11.5px', color: '#777777' }}>
+                    JPEG, PNG, WebP, GIF · Untouched originals preserved · Max {formatBytes(storageMeta.limits.maxFileSizeBytes)} per file
+                  </div>
+                  <button
+                    type="button"
+                    className="hp-button hp-button--sm"
+                    disabled={!storageMeta.configured}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      fileInputRef.current?.click();
+                    }}
+                  >
+                    Select Images
+                  </button>
+                </div>
+
+                {doneCount > 0 && (
+                  <div className="hp-banner hp-banner--success" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                    <span>{doneCount} image{doneCount > 1 ? 's' : ''} uploaded to key "{docKey}".</span>
+                    <button type="button" className="hp-button hp-button--sm" onClick={() => { setActiveTab('view'); loadImages(); }}>
+                      View Images
+                    </button>
+                  </div>
+                )}
+
+                {queue.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span className="hp-status">Upload Queue ({queue.length})</span>
+                      <button
+                        type="button"
+                        className="hp-button hp-button--sm"
+                        onClick={() => setQueue((prev) => prev.filter((q) => q.status === 'uploading' || q.status === 'confirming'))}
+                      >
+                        Clear finished
+                      </button>
+                    </div>
+
+                    {queue.map((item) => (
+                      <div key={item.id} style={{
+                        backgroundColor: '#141414',
+                        border: '1px solid #2a2a2a',
+                        borderRadius: '6px',
+                        padding: '10px 12px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px'
+                      }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '12.5px', color: '#dddddd', wordBreak: 'break-all' }}>
+                            {item.file.name}
+                          </span>
+                          <span className="hp-status">
+                            {item.format !== '—' ? `${item.format} · ` : ''}
+                            {item.file.size ? formatBytes(item.file.size) : ''}
+                            {' · '}
+                            {item.status === 'queued' && 'Queued'}
+                            {item.status === 'uploading' && `Uploading ${item.progress}%`}
+                            {item.status === 'confirming' && 'Verifying...'}
+                            {item.status === 'done' && 'Uploaded'}
+                            {item.status === 'error' && 'Failed'}
+                          </span>
+                        </div>
+
+                        {(item.status === 'uploading' || item.status === 'confirming' || item.status === 'done') && (
+                          <div className="hp-progress-track">
+                            <div className="hp-progress-bar" style={{ width: `${item.progress}%` }} />
+                          </div>
+                        )}
+
+                        {item.status === 'error' && (
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '11.5px', color: '#e29b9b' }}>{item.error}</span>
+                            {item.file && item.file.size > 0 && item.file.size <= (storageMeta.limits.maxFileSizeBytes) && item.format !== '—' && (
+                              <button type="button" className="hp-button hp-button--sm" onClick={() => handleRetryItem(item)}>
+                                Retry
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* VIEW TAB */}
+            {activeTab === 'view' && (
+              <div>
+                {loadingList ? (
+                  <div className="hp-card" style={{ padding: '40px 20px', textAlign: 'center' }}>
+                    <span className="hp-status">Loading images for "{docKey}"...</span>
+                  </div>
+                ) : images.length === 0 ? (
+                  <div className="hp-card" style={{ padding: '40px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+                    <span className="hp-status">
+                      {listError ? 'Could not load images.' : `No images stored under key "${docKey}" yet.`}
+                    </span>
+                    {storageMeta.configured && (
+                      <button type="button" className="hp-button hp-button--sm" onClick={() => setActiveTab('upload')}>
+                        Upload Images
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="hp-image-grid">
+                    {images.map((img) => (
+                      <div key={img.imageId} className="hp-image-card">
+                        <div
+                          className="hp-image-thumb"
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Preview ${img.originalFilename}`}
+                          onClick={() => setPreviewImage(img)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setPreviewImage(img);
+                            }
+                          }}
+                        >
+                          <img src={img.previewUrl} alt={img.originalFilename} loading="lazy" />
+                        </div>
+
+                        <div style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
+                          <div
+                            title={img.originalFilename}
+                            style={{
+                              fontSize: '12.5px',
+                              color: '#eeeeee',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            {img.originalFilename}
+                          </div>
+
+                          <div style={{ fontSize: '11.5px', color: '#777777', display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                            <span>{img.format} · {formatBytes(img.sizeBytes)}</span>
+                          </div>
+                          <div style={{ fontSize: '11px', color: '#5f5f5f' }}>
+                            {formatDate(img.uploadedAt)}
+                          </div>
+
+                          <div style={{ marginTop: 'auto', paddingTop: '4px', display: 'flex', gap: '8px' }}>
+                            <a
+                              href={img.downloadUrl}
+                              download={img.originalFilename}
+                              className="hp-button hp-button--sm"
+                              style={{ flex: 1 }}
+                            >
+                              <DownloadIcon /> Download original
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Full-size Preview Modal */}
+          {previewImage && (
+            <div
+              className="hp-modal-backdrop"
+              role="dialog"
+              aria-modal="true"
+              aria-label={previewImage.originalFilename}
+              onClick={() => setPreviewImage(null)}
+            >
+              <div className="hp-modal-content" onClick={(e) => e.stopPropagation()}>
+                <div className="hp-card-bar">
+                  <span style={{ color: '#dddddd' }}>
+                    {previewImage.originalFilename} &nbsp;({previewImage.format} · {formatBytes(previewImage.sizeBytes)})
+                  </span>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <a
+                      href={previewImage.downloadUrl}
+                      download={previewImage.originalFilename}
+                      className="hp-button hp-button--sm"
+                    >
+                      <DownloadIcon /> Download original
+                    </a>
+                    <button
+                      type="button"
+                      className="hp-button hp-button--sm"
+                      onClick={() => setPreviewImage(null)}
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+                <div style={{ padding: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#111111', overflow: 'auto' }}>
+                  <img
+                    src={previewImage.previewUrl}
+                    alt={previewImage.originalFilename}
+                    style={{ maxWidth: '88vw', maxHeight: '76vh', objectFit: 'contain' }}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    /* ─────────────────────────────────────────────────────────
        Root App — state, routing, API calls
     ───────────────────────────────────────────────────────── */
     function App() {
-      const [view, setView]       = useState('home');
+      const [view, setView] = useState('home');
       const [activeDoc, setActiveDoc] = useState({
         key: '', mode: 'normal', content: '', isSticky: false, exists: false
       });
       const [loading, setLoading] = useState(false);
 
-      /* Fetch document from the correct namespace (/api/docs/<mode>/<key>) */
       const fetchDoc = async (key, mode) => {
         setLoading(true);
         try {
@@ -464,7 +1435,6 @@
         }
       };
 
-      /* Save to the correct namespace */
       const saveDoc = async (content, mode, makeSticky = false) => {
         try {
           const res  = await fetch(`/api/docs/${mode}/${encodeURIComponent(activeDoc.key)}`, {
@@ -475,7 +1445,7 @@
           const data = await res.json();
           if (!res.ok) {
             alert(data.error || 'Cannot modify read-only sticky document');
-            return false;
+            return { success: false, error: data.error };
           }
           setActiveDoc(prev => ({
             ...prev,
@@ -483,16 +1453,20 @@
             isSticky: Boolean(data.isSticky),
             exists:   true,
           }));
-          return true;
+          return { success: true, storage: data.storage };
         } catch (err) {
           console.error('Save error:', err);
-          return false;
+          return { success: false, error: err.message };
         }
       };
 
       const handleSearch       = async (key) => { await fetchDoc(key, 'normal'); setView('search_editor'); };
       const handleStickySearch = async (key) => { await fetchDoc(key, 'sticky'); setView('sticky_editor'); };
-      const handleExit         = ()          => {
+      const handleImageSearch  = (key) => {
+        setActiveDoc({ key: key.trim().toLowerCase(), mode: 'image', content: '', isSticky: false, exists: false });
+        setView('image_search');
+      };
+      const handleExit         = () => {
         setActiveDoc({ key: '', mode: 'normal', content: '', isSticky: false, exists: false });
         setView('home');
       };
@@ -507,7 +1481,11 @@
       return (
         <div>
           {view === 'home' && (
-            <Homepage onSearch={handleSearch} onStickySearch={handleStickySearch} />
+            <Homepage
+              onSearch={handleSearch}
+              onStickySearch={handleStickySearch}
+              onImageSearch={handleImageSearch}
+            />
           )}
           {view === 'search_editor' && (
             <SearchEditor
@@ -523,6 +1501,12 @@
               initialContent={activeDoc.content}
               isSticky={activeDoc.isSticky}
               onStick={(content) => saveDoc(content, 'sticky', true)}
+              onExit={handleExit}
+            />
+          )}
+          {view === 'image_search' && (
+            <ImageSearchView
+              docKey={activeDoc.key}
               onExit={handleExit}
             />
           )}

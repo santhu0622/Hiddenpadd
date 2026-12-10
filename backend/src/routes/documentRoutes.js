@@ -23,26 +23,28 @@ async function handleGet(req, res) {
     if (getIsMongoConnected()) {
       const doc = await Document.findOne({ key: normKey, mode });
       if (!doc) {
-        return res.json({ key: normKey, mode, content: '', isSticky: mode === 'sticky' ? false : false, exists: false });
+        return res.json({ key: normKey, mode, content: '', isSticky: false, exists: false, storage: 'mongodb' });
       }
       return res.json({
         key: doc.key,
         mode: doc.mode,
         content: doc.content,
         isSticky: doc.isSticky,
-        exists: true
+        exists: true,
+        storage: 'mongodb'
       });
     } else {
       const doc = fallbackStore.get(normKey, mode);
       if (!doc) {
-        return res.json({ key: normKey, mode, content: '', isSticky: false, exists: false });
+        return res.json({ key: normKey, mode, content: '', isSticky: false, exists: false, storage: 'temporary' });
       }
       return res.json({
         key: doc.key,
         mode: doc.mode,
         content: doc.content,
         isSticky: doc.isSticky,
-        exists: true
+        exists: true,
+        storage: 'temporary'
       });
     }
   } catch (error) {
@@ -92,7 +94,8 @@ async function handlePost(req, res) {
         mode: doc.mode,
         content: doc.content,
         isSticky: doc.isSticky,
-        exists: true
+        exists: true,
+        storage: 'mongodb'
       });
     } else {
       try {
@@ -102,13 +105,14 @@ async function handlePost(req, res) {
           mode: savedDoc.mode,
           content: savedDoc.content,
           isSticky: savedDoc.isSticky,
-          exists: true
+          exists: true,
+          storage: 'temporary'
         });
       } catch (err) {
         const existing = fallbackStore.get(normKey, mode);
         return res.status(403).json({
           error: err.message,
-          doc: existing ? { key: existing.key, mode: existing.mode, content: existing.content, isSticky: true, exists: true } : null
+          doc: existing ? { key: existing.key, mode: existing.mode, content: existing.content, isSticky: true, exists: true, storage: 'temporary' } : null
         });
       }
     }

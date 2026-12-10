@@ -2,8 +2,10 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const dotenv = require('dotenv');
-const { connectDB } = require('./config/db');
+const { connectDB, getIsMongoConnected } = require('./config/db');
 const documentRoutes = require('./routes/documentRoutes');
+const imageRoutes = require('./routes/imageRoutes');
+const { getStorageStatus } = require('./services/imageStorage');
 
 dotenv.config();
 
@@ -19,10 +21,21 @@ app.use(express.static(path.join(__dirname, '../public')));
 
 // API Routes
 app.use('/api/docs', documentRoutes);
+app.use('/api/images', imageRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', service: 'STICKY PAD API' });
+  const imageStorage = getStorageStatus();
+  res.json({
+    status: 'ok',
+    service: 'STICKY PAD API',
+    database: getIsMongoConnected() ? 'mongodb_atlas' : 'temporary_memory',
+    mongoConnected: getIsMongoConnected(),
+    imageStorage: {
+      configured: imageStorage.configured,
+      driver: imageStorage.driver
+    }
+  });
 });
 
 // Fallback to index.html for single-page app routes

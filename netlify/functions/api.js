@@ -1,8 +1,10 @@
 const serverless = require('serverless-http');
 const express = require('express');
 const cors = require('cors');
-const { connectDB } = require('../../backend/src/config/db');
+const { connectDB, getIsMongoConnected } = require('../../backend/src/config/db');
 const documentRoutes = require('../../backend/src/routes/documentRoutes');
+const imageRoutes = require('../../backend/src/routes/imageRoutes');
+const { getStorageStatus } = require('../../backend/src/services/imageStorage');
 
 const app = express();
 
@@ -22,10 +24,22 @@ app.use(async (req, res, next) => {
 // API Routes
 app.use('/api/docs', documentRoutes);
 app.use('/.netlify/functions/api/docs', documentRoutes);
+app.use('/api/images', imageRoutes);
+app.use('/.netlify/functions/api/images', imageRoutes);
 
 // Health check endpoint
 app.get(['/api/health', '/.netlify/functions/api/health'], (req, res) => {
-  res.json({ status: 'ok', service: 'STICKY PAD API' });
+  const imageStorage = getStorageStatus();
+  res.json({
+    status: 'ok',
+    service: 'STICKY PAD API',
+    database: getIsMongoConnected() ? 'mongodb_atlas' : 'temporary_memory',
+    mongoConnected: getIsMongoConnected(),
+    imageStorage: {
+      configured: imageStorage.configured,
+      driver: imageStorage.driver
+    }
+  });
 });
 
 module.exports.handler = serverless(app);
